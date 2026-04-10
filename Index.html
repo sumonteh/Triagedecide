@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TriageDecide — Protocolos de Urgencias</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0e1a;
+      --surface: #111827;
+      --surface2: #1a2235;
+      --border: #1f2d45;
+      --text: #e8edf5;
+      --text-dim: #6b7a99;
+      --accent: #3b82f6;
+
+      --lvl1: #ef4444;
+      --lvl2: #f97316;
+      --lvl3: #eab308;
+      --lvl4: #22c55e;
+      --lvl5: #3b82f6;
+
+      --red: #ef4444;
+      --orange: #f97316;
+      --yellow: #eab308;
+      --green: #22c55e;
+      --blue: #3b82f6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(59,130,246,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59,130,246,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 24px 20px 80px;
+    }
+
+    /* Header */
+    header {
+      text-align: center;
+      padding: 48px 0 40px;
+    }
+
+    .header-tag {
+      display: inline-block;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid rgba(59,130,246,0.3);
+      padding: 4px 12px;
+      border-radius: 2px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(2.4rem, 6vw, 3.6rem);
+      line-height: 1.05;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+
+    h1 em {
+      font-style: italic;
+      color: var(--accent);
+    }
+
+    .subtitle {
+      color: var(--text-dim);
+      font-size: 14px;
+      font-weight: 400;
+    }
+
+    /* Protocol selector */
+    .protocol-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 32px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      flex: 1;
+      min-width: 140px;
+      padding: 14px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+
+    .tab-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      background: rgba(59,130,246,0.12);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .tab-btn .flag { font-size: 18px; display: block; margin-bottom: 4px; }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 32px;
+      margin-bottom: 20px;
+      animation: slideUp 0.3s ease;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 16px;
+    }
+
+    .question-text {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.5rem;
+      line-height: 1.35;
+      color: var(--text);
+      margin-bottom: 24px;
+    }
+
+    /* Answer buttons */
+    .answers {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ans-btn {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 20px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all 0.18s ease;
+      text-align: left;
+    }
+
+    .ans-btn:hover {
+      background: rgba(59,130,246,0.1);
+      border-color: var(--accent);
+      transform: translateX(4px);
+    }
+
+    .ans-btn .icon {
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    /* Progress */
+    .progress-bar-wrap {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      margin-bottom: 28px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width 0.4s ease;
+    }
+
+    /* Result card */
+    .result-card {
+      border-radius: 10px;
+      padding: 36px;
+      animation: slideUp 0.4s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .result-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 4px;
+    }
+
+    .result-card.lvl1 { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.4); }
+    .result-card.lvl1::before { background: var(--lvl1); }
+    .result-card.lvl2 { background: rgba(249,115,22,0.1); border: 1px solid rgba(249,115,22,0.4); }
+    .result-card.lvl2::before { background: var(--lvl2); }
+    .result-card.lvl3 { background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.4); }
+    .result-card.lvl3::before { background: var(--lvl3); }
+    .result-card.lvl4 { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.4); }
+    .result-card.lvl4::before { background: var(--lvl4); }
+    .result-card.lvl5 { background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.4); }
+    .result-card.lvl5::before { background: var(--lvl5); }
+
+    .result-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .badge-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .badge-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .result-level {
+      font-family: 'DM Serif Display', serif;
+      font-size: 2.8rem;
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+
+    .result-name {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .result-time {
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      color: var(--text-dim);
+      margin-bottom: 20px;
+    }
+
+    .result-desc {
+      font-size: 14px;
+      color: var(--text-dim);
+      line-height: 1.7;
+      border-top: 1px solid var(--border);
+      padding-top: 18px;
+    }
+
+    /* Reset btn */
+    .reset-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 24px;
+      padding: 12px 24px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+
+    .reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Breadcrumb trail */
+    .breadcrumb {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 24px;
+    }
+
+    .crumb {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      padding: 3px 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      color: var(--text-dim);
+    }
+
+    /* Info tooltip */
+    .info-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px 18px;
+      margin-top: 20px;
+      font-size: 13px;
+      color: var(--text-dim);
+      line-height: 1.6;
+    }
+
+    .info-box strong { color: var(--text); }
+
+    /* Manchester chief complaint grid */
+    .complaint-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 8px;
+    }
+
+    .complaint-btn {
+      padding: 12px 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all 0.18s;
+      text-align: left;
+    }
+
+    .complaint-btn:hover {
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    /* Disclaimer */
+    .disclaimer {
+      text-align: center;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 40px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="header-tag">Sistema de Triage · Urgencias</div>
+      <h1>Triage<em>Decide</em></h1>
+      <p class="subtitle">Apoyo a la clasificación clínica · ESI · Manchester · CTAS · MINSAL Chile</p>
+    </header>
+
+    <div class="protocol-tabs">
+      <button class="tab-btn active" onclick="setProtocol('esi')">
+        <span class="flag">🇺🇸</span>ESI — Nivel de gravedad
+      </button>
+      <button class="tab-btn" onclick="setProtocol('manchester')">
+        <span class="flag">🇬🇧</span>Manchester — MTS
+      </button>
+      <button class="tab-btn" onclick="setProtocol('ctas')">
+        <span class="flag">🇨🇦</span>CTAS — Escala canadiense
+      </button>
+      <button class="tab-btn" onclick="setProtocol('chile')">
+        <span class="flag">🇨🇱</span>MINSAL — Chile
+      </button>
+    </div>
+
+    <div id="app-body"></div>
+
+    <div class="disclaimer">
+      ⚠️ Esta herramienta es de apoyo educativo y no reemplaza el juicio clínico profesional.<br />
+      La clasificación final siempre debe realizarla personal sanitario capacitado.
+    </div>
+  </div>
+
+  <script>
+    // ─── STATE ─────────────────────────────────────────────────────────────────
+    let protocol = 'esi';
+    let step = 0;
+    let breadcrumbs = [];
+    let result = null;
+
+    // ─── ESI DATA ──────────────────────────────────────────────────────────────
+    const ESI = {
+      steps: [
+        {
+          id: 'unstable',
+          label: 'Paso 1 de 3 — Estabilidad',
+          question: '¿El paciente requiere intervención inmediata para salvar su vida?',
+          hint: 'Incluye: paro cardiorrespiratorio, vía aérea comprometida, shock, convulsión activa, Glasgow < 8',
+          options: [
+            { icon: '🚨', label: 'Sí — Inestable / Deterioro inmediato', next: 'result', value: 1 },
+            { icon: '✅', label: 'No — Paciente estable', next: 'highrisk' }
+          ]
+        },
+        {
+          id: 'highrisk',
+          label: 'Paso 2 de 3 — Riesgo',
+          question: '¿El paciente está en situación de alto riesgo o presenta confusión, letargia o desorientación?',
+          hint: 'Ejemplos: dolor torácico anginoso, disnea moderada-severa, fractura abierta, fiebre en inmunodeprimido, embarazada con sangrado',
+          options: [
+            { icon: '⚠️', label: 'Sí — Alto riesgo', next: 'result', value: 2 },
+            { icon: '✅', label: 'No — Situación estable', next: 'resources' }
+          ]
+        },
+        {
+          id: 'resources',
+          label: 'Paso 3 de 3 — Recursos',
+          question: '¿Cuántos recursos diagnósticos o terapéuticos estima que necesitará?',
+          hint: 'Recursos: analítica, Rx, TC, sutura, nebulización, IV, etc.',
+          options: [
+            { icon: '🔬', label: '2 o más recursos', next: 'result', value: 3 },
+            { icon: '💊', label: '1 recurso', next: 'result', value: 4 },
+            { icon: '👁️', label: 'Ningún recurso (solo exploración)', next: 'result', value: 5 }
+          ]
+        }
+      ],
+      results: {
+        1: { level: 'NIVEL 1', name: 'Reanimación', time: 'Atención inmediata', color: 'lvl1', dot: '#ef4444',
+          desc: 'Paciente con compromiso vital que requiere intervención de reanimación de inmediato. Personal de salud debe acudir al instante. Ejemplos: PCR, vía aérea comprometida, shock severo, convulsión activa.' },
+        2: { level: 'NIVEL 2', name: 'Emergente', time: 'Atención en ≤ 10 minutos', color: 'lvl2', dot: '#f97316',
+          desc: 'Situación de alto riesgo para la vida o función orgánica. El médico debe evaluarlo en máximo 10 minutos. Ejemplos: dolor precordial, ACV agudo, crisis hipertensiva severa, fractura femoral.' },
+        3: { level: 'NIVEL 3', name: 'Urgente', time: 'Atención en ≤ 30 minutos', color: 'lvl3', dot: '#eab308',
+          desc: 'Paciente estable que requiere múltiples recursos para su evaluación. Puede esperar, pero debe ser monitorizado.' },
+        4: { level: 'NIVEL 4', name: 'Semi-urgente', time: 'Atención en ≤ 60 minutos', color: 'lvl4', dot: '#22c55e',
+          desc: 'Patología no urgente con necesidad de 1 recurso. El paciente puede esperar en sala de espera sin riesgo inmediato.' },
+        5: { level: 'NIVEL 5', name: 'No urgente', time: 'Atención en ≤ 120 minutos', color: 'lvl5', dot: '#3b82f6',
+          desc: 'Motivo de consulta que podría ser atendido en atención primaria. No requiere ningún recurso diagnóstico o terapéutico de urgencias.' }
+      }
+    };
+
+    // ─── MANCHESTER DATA ────────────────────────────────────────────────────────
+    const MAN_COMPLAINTS = [
+      'Dolor torácico', 'Dolor abdominal', 'Disnea / dificultad respiratoria',
+      'Alteración del nivel de consciencia', 'Cefalea', 'Fiebre en adulto',
+      'Trauma mayor', 'Trauma de extremidades', 'Herida / lesión',
+      'Dolor lumbar', 'Vómitos / diarrea', 'Crisis convulsiva',
+      'Dolor de garganta', 'Otalgia / otitis', 'Infección urinaria',
+      'Ojo rojo / dolor ocular', 'Reacción alérgica', 'Intoxicación / sobredosis',
+      'Ideación suicida / conducta autolítica', 'Palpitaciones'
+    ];
+
+    const MAN_DISCRIMINATORS = {
+      'Dolor torácico': [
+        { label: 'Compromiso hemodinámico (PAS < 90, FC > 130)', color: 'red', result: { level: '🔴 ROJO', name: 'Inmediato', time: '0 minutos', color: 'lvl1', dot: '#ef4444', desc: 'Inestabilidad hemodinámica asociada a dolor torácico. Posible IAM con shock o TEP masivo. Atención inmediata.' } },
+        { label: 'Dolor torácico con irradiación + diaforesis + inicio < 30 min', color: 'orange', result: { level: '🟠 NARANJA', name: 'Muy urgente', time: '10 minutos', color: 'lvl2', dot: '#f97316', desc: 'Alta sospecha de síndrome coronario agudo. Debe evaluarse en 10 minutos con ECG y marcadores cardíacos.' } },
+        { label: 'Dolor pleurítico + disnea moderada sin inestabilidad', color: 'yellow', result: { level: '🟡 AMARILLO', name: 'Urgente', time: '60 minutos', color: 'lvl3', dot: '#eab308', desc: 'Sospecha de neumonía, pleuritis o TEP de bajo riesgo. Evaluación en 1 hora con analítica y Rx.' } },
+        { label: 'Dolor costal leve, no irradiado, buen estado general', color: 'green', result: { level: '🟢 VERDE', name: 'Normal', time: '120 minutos', color: 'lvl4', dot: '#22c55e', desc: 'Probable dolor musculoesquelético. Puede esperar en sala de espera estándar.' } }
+      ],
+      'Disnea / dificultad respiratoria': [
+        { label: 'Sat O₂ < 90% o dificultad extrema para hablar', color: 'red', result: { level: '🔴 ROJO', name: 'Inmediato', time: '0 minutos', color: 'lvl1', dot: '#ef4444', desc: 'Insuficiencia respiratoria grave. Intervención inmediata: O₂, vía aérea, valorar intubación.' } },
+        { label: 'Sat O₂ 90–94% o uso de musculatura accesoria', color: 'orange', result: { level: '🟠 NARANJA', name: 'Muy urgente', time: '10 minutos', color: 'lvl2', dot: '#f97316', desc: 'Disnea moderada-severa. EPOC agudizado, asma grave, edema agudo de pulmón incipiente. Evaluación en 10 min.' } },
+        { label: 'Sat O₂ 95–97% en reposo, disnea de esfuerzo', color: 'yellow', result: { level: '🟡 AMARILLO', name: 'Urgente', time: '60 minutos', color: 'lvl3', dot: '#eab308', desc: 'Disnea leve-moderada compensada. Puede esperar con monitorización de saturación.' } },
+        { label: 'Disnea leve referida, sin hallazgos objetivos', color: 'green', result: { level: '🟢 VERDE', name: 'Normal', time: '120 minutos', color: 'lvl4', dot: '#22c55e', desc: 'Síntoma inespecífico sin datos de alarma. Puede esperar.' } }
+      ],
+      'default': [
+        { label: 'Signos de shock o peligro vital inmediato', color: 'red', result: { level: '🔴 ROJO', name: 'Inmediato', time: '0 minutos', color: 'lvl1', dot: '#ef4444', desc: 'Riesgo vital inmediato. Intervención de reanimación urgente.' } },
+        { label: 'Dolor severo (EVA ≥ 8) o datos de alarma presentes', color: 'orange', result: { level: '🟠 NARANJA', name: 'Muy urgente', time: '10 minutos', color: 'lvl2', dot: '#f97316', desc: 'Situación potencialmente grave. El médico debe evaluar en ≤ 10 minutos.' } },
+        { label: 'Dolor moderado (EVA 4–7) sin datos de alarma', color: 'yellow', result: { level: '🟡 AMARILLO', name: 'Urgente', time: '60 minutos', color: 'lvl3', dot: '#eab308', desc: 'Proceso urgente no inmediato. Monitorizar y evaluar en 60 minutos.' } },
+        { label: 'Síntomas leves / crónicos sin agudización', color: 'green', result: { level: '🟢 VERDE', name: 'Normal', time: '120 minutos', color: 'lvl4', dot: '#22c55e', desc: 'Proceso no urgente. Puede esperar o ser derivado a atención primaria.' } },
+        { label: 'Sin síntomas activos / consulta administrativa', color: 'blue', result: { level: '🔵 AZUL', name: 'No urgente', time: '240 minutos', color: 'lvl5', dot: '#3b82f6', desc: 'No precisa atención urgente. Considerar derivación a consultas externas o médico de cabecera.' } }
+      ]
+    };
+
+    // ─── CTAS DATA ──────────────────────────────────────────────────────────────
+    const CTAS = {
+      steps: [
+        {
+          id: 'chief',
+          label: 'Paso 1 de 3 — Motivo de consulta',
+          question: '¿Cuál es la gravedad del motivo de consulta principal?',
+          hint: 'Evalúe el motivo de consulta de forma independiente a los signos vitales en este paso.',
+          options: [
+            { icon: '💀', label: 'Amenaza vital inmediata o paro', next: 'result', value: 1 },
+            { icon: '🚨', label: 'Condición que amenaza vida/extremidad', next: 'vitals', value: 2 },
+            { icon: '⚠️', label: 'Condición urgente con estabilidad potencial', next: 'vitals', value: 3 },
+            { icon: '🤒', label: 'Condición semiurgente / potencialmente crónica', next: 'vitals', value: 4 },
+            { icon: '💊', label: 'Condición no urgente', next: 'vitals', value: 5 }
+          ]
+        },
+        {
+          id: 'vitals',
+          label: 'Paso 2 de 3 — Signos vitales',
+          question: '¿Los signos vitales están dentro de rango normal para la edad?',
+          hint: 'FC, FR, PA, temperatura, SpO₂. Una anomalía puede elevar el nivel de triage.',
+          options: [
+            { icon: '✅', label: 'Sí — Signos vitales normales', next: 'modifiers' },
+            { icon: '⚠️', label: 'Alteración leve (un parámetro levemente anormal)', next: 'modifiers', upgrade: 0 },
+            { icon: '🚨', label: 'Alteración moderada-severa (uno o más parámetros críticos)', next: 'result', upgrade: 1 }
+          ]
+        },
+        {
+          id: 'modifiers',
+          label: 'Paso 3 de 3 — Modificadores (banderas rojas)',
+          question: '¿Está presente algún modificador de alto riesgo?',
+          hint: 'Mecanismo de alta energía, inmunosupresión, anticoagulación, edad < 3 meses, embarazo, dolor EVA ≥ 8',
+          options: [
+            { icon: '🚩', label: 'Sí — Modificador presente', next: 'result', upgrade: 1 },
+            { icon: '✅', label: 'No — Sin modificadores', next: 'result', upgrade: 0 }
+          ]
+        }
+      ],
+      results: {
+        1: { level: 'NIVEL 1', name: 'Reanimación', time: 'Atención inmediata', color: 'lvl1', dot: '#ef4444',
+          desc: 'Condición que amenaza la vida. Requiere intervención inmediata de reanimación. Personal de salud debe actuar al instante.' },
+        2: { level: 'NIVEL 2', name: 'Emergente', time: 'Atención en ≤ 15 minutos', color: 'lvl2', dot: '#f97316',
+          desc: 'Condición potencialmente mortal o riesgo de deterioro rápido. Evaluación médica en 15 minutos.' },
+        3: { level: 'NIVEL 3', name: 'Urgente', time: 'Atención en ≤ 30 minutos', color: 'lvl3', dot: '#eab308',
+          desc: 'Condición urgente sin riesgo vital inmediato. Monitorizar constantemente mientras espera.' },
+        4: { level: 'NIVEL 4', name: 'Semi-urgente', time: 'Atención en ≤ 60 minutos', color: 'lvl4', dot: '#22c55e',
+          desc: 'Condición que puede esperar de forma segura. Reevaluar si empeora.' },
+        5: { level: 'NIVEL 5', name: 'No urgente', time: 'Atención en ≤ 120 minutos', color: 'lvl5', dot: '#3b82f6',
+          desc: 'Condición no urgente. Considerar derivación a atención primaria o clínica ambulatoria.' }
+      }
+    };
+
+    // ─── CTAS state ──────────────────────────────────────────────────────────────
+    let ctasLevel = 3;
+    let manChiefComplaint = null;
+
+    // ─── CHILE MINSAL DATA ────────────────────────────────────────────────────────
+    const CHILE = {
+      steps: [
+        {
+          id: 'vitales',
+          label: 'Paso 1 de 3 — Estabilidad vital',
+          question: '¿El paciente presenta compromiso vital o requiere reanimación inmediata?',
+          hint: 'Ejemplos C1: paro cardiorrespiratorio, politraumatismo grave, lesión traumática sin respuesta a estímulos, shock descompensado, convulsión activa con compromiso de vía aérea.',
+          options: [
+            { icon: '🚨', label: 'Sí — Compromiso vital inmediato', next: 'result', value: 1 },
+            { icon: '✅', label: 'No — Sin compromiso vital evidente', next: 'complejidad' }
+          ]
+        },
+        {
+          id: 'complejidad',
+          label: 'Paso 2 de 3 — Complejidad y riesgo',
+          question: '¿Cuál describe mejor la situación clínica del paciente?',
+          hint: 'C2: riesgo de deterioro rápido. C3: urgencia sin riesgo vital. C4/C5: baja complejidad.',
+          options: [
+            { icon: '⚠️', label: 'C2 — Alta complejidad: riesgo de deterioro rápido (compromiso de conciencia, quemadura cara/cuello, sangrado profuso)', next: 'result', value: 2 },
+            { icon: '🤕', label: 'C3 — Mediana complejidad: urgente pero estable (crisis HTA, contusiones múltiples, dolor severo)', next: 'result', value: 3 },
+            { icon: '🩺', label: 'C4 — Baja complejidad: no urgente (herida simple, esguince, infección leve)', next: 'derivacion', value: 4 },
+            { icon: '💊', label: 'C5 — Sin urgencia: problema menor sin riesgo (resfrío, curación simple)', next: 'derivacion', value: 5 }
+          ]
+        },
+        {
+          id: 'derivacion',
+          label: 'Paso 3 de 3 — Derivación',
+          question: '¿El motivo de consulta podría resolverse en atención primaria (CESFAM / SAPU / SAR)?',
+          hint: 'Los pacientes C4 y C5 pueden ser orientados a la red de atención primaria para descomprimir la Unidad de Emergencia Hospitalaria.',
+          options: [
+            { icon: '🏥', label: 'No — Requiere recursos de la UEH', next: 'result', keep: true },
+            { icon: '🏠', label: 'Sí — Puede derivarse a CESFAM/SAPU/SAR', next: 'result', derivar: true }
+          ]
+        }
+      ],
+      results: {
+        1: { level: 'C1', name: 'Emergencia Vital', time: 'Atención INMEDIATA', color: 'lvl1', dot: '#ef4444',
+          desc: 'Riesgo vital inmediato. Ingreso directo al box de reanimación. No espera triage formal. Ejemplos: paro cardiorrespiratorio, politraumatismo grave, shock descompensado, convulsión con compromiso de vía aérea.' },
+        2: { level: 'C2', name: 'Alta Complejidad', time: 'Atención en ≤ 30 minutos', color: 'lvl2', dot: '#f97316',
+          desc: 'Riesgo de deterioro rápido o pérdida de función. Ingresa al área de tratamiento. Ejemplos: compromiso de conciencia, quemaduras de cara/cuello/genitales, sangrado profuso, disnea severa, IAM en evolución.' },
+        3: { level: 'C3', name: 'Mediana Complejidad', time: 'Atención en ≤ 90 minutos', color: 'lvl3', dot: '#eab308',
+          desc: 'Urgencia sin riesgo vital inmediato. Puede ser derivado a SAR si está disponible. Ejemplos: crisis hipertensiva, contusiones múltiples, dolor abdominal sin signos de alarma, fiebre alta sin foco claro.' },
+        4: { level: 'C4', name: 'Baja Complejidad', time: 'Atención en ≤ 240 minutos', color: 'lvl4', dot: '#22c55e',
+          desc: 'Problema de salud no urgente. No hay riesgo evidente para la vida. Considerar derivación a CESFAM, SAPU o SAR. Ejemplos: heridas simples, esguinces, infección urinaria sin complicaciones, otalgia.' },
+        5: { level: 'C5', name: 'Sin Urgencia', time: 'Atención según disponibilidad', color: 'lvl5', dot: '#3b82f6',
+          desc: 'No requiere atención de urgencia. Puede y debe resolverse en atención primaria. Ejemplos: resfríos, curaciones simples, control de presión, síntomas crónicos sin agudización.' },
+        '4d': { level: 'C4 → Derivar', name: 'Baja Complejidad — Derivar a APS', time: 'Orientar a CESFAM / SAPU / SAR', color: 'lvl4', dot: '#22c55e',
+          desc: 'Este paciente puede ser atendido en la red de atención primaria. Derivar a CESFAM, SAPU o SAR según disponibilidad y horario. Esto contribuye a descomprimir la Unidad de Emergencia Hospitalaria.' },
+        '5d': { level: 'C5 → Derivar', name: 'Sin Urgencia — Derivar a APS', time: 'Orientar a CESFAM / SAPU / SAR', color: 'lvl5', dot: '#3b82f6',
+          desc: 'No corresponde a urgencia hospitalaria. Orientar al paciente hacia su CESFAM, SAPU o SAR. La atención en APS es más adecuada para este tipo de consulta y evita la saturación de urgencias.' }
+      }
+    };
+
+    let chileLevel = null;
+
+    // ─── RENDER ──────────────────────────────────────────────────────────────────
+    function setProtocol(p) {
+      protocol = p;
+      step = 0;
+      breadcrumbs = [];
+      result = null;
+      ctasLevel = 3;
+      manChiefComplaint = null;
+      chileLevel = null;
+
+      document.querySelectorAll('.tab-btn').forEach((b, i) => {
+        b.classList.toggle('active', ['esi', 'manchester', 'ctas', 'chile'][i] === p);
+      });
+      render();
+    }
+
+    function render() {
+      const body = document.getElementById('app-body');
+      if (protocol === 'esi') renderESI(body);
+      else if (protocol === 'manchester') renderManchester(body);
+      else if (protocol === 'ctas') renderCTAS(body);
+      else renderChile(body);
+    }
+
+    // ─── ESI RENDER ──────────────────────────────────────────────────────────────
+    function renderESI(body) {
+      if (result) {
+        body.innerHTML = renderResult(ESI.results[result]);
+        return;
+      }
+
+      const s = ESI.steps[step];
+      const pct = ((step / ESI.steps.length) * 100).toFixed(0);
+
+      body.innerHTML = `
+        ${renderBreadcrumbs()}
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
+        <div class="card">
+          <div class="card-label">${s.label}</div>
+          <div class="question-text">${s.question}</div>
+          <div class="answers">
+            ${s.options.map((o, i) => `<button class="ans-btn" onclick="handleESI(${i})">${o.icon ? `<span class="icon">${o.icon}</span>` : ''}<span>${o.label}</span></button>`).join('')}
+          </div>
+          ${s.hint ? `<div class="info-box">💡 <strong>Guía clínica:</strong> ${s.hint}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function handleESI(i) {
+      const s = ESI.steps[step];
+      const opt = s.options[i];
+      breadcrumbs.push(opt.label);
+
+      if (opt.value !== undefined) {
+        result = opt.value;
+        render();
+        return;
+      }
+
+      step++;
+      render();
+    }
+
+    // ─── MANCHESTER RENDER ────────────────────────────────────────────────────────
+    function renderManchester(body) {
+      if (result) {
+        body.innerHTML = renderResult(result);
+        return;
+      }
+
+      if (!manChiefComplaint) {
+        body.innerHTML = `
+          <div class="card">
+            <div class="card-label">Paso 1 — Motivo de consulta principal</div>
+            <div class="question-text">Selecciona el motivo de consulta del paciente</div>
+            <div class="complaint-grid">
+              ${MAN_COMPLAINTS.map(c => `<button class="complaint-btn" onclick="selectComplaint('${c.replace(/'/g, "\\'")}')">${c}</button>`).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const discs = MAN_DISCRIMINATORS[manChiefComplaint] || MAN_DISCRIMINATORS['default'];
+
+      body.innerHTML = `
+        ${renderBreadcrumbs()}
+        <div class="card">
+          <div class="card-label">Paso 2 — Discriminadores de riesgo · ${manChiefComplaint}</div>
+          <div class="question-text">¿Cuál de estas situaciones describe mejor al paciente?</div>
+          <div class="answers">
+            ${discs.map((d, i) => `<button class="ans-btn" onclick="handleManchester(${i})">${colorDot(d.color)}<span>${d.label}</span></button>`).join('')}
+          </div>
+          <div class="info-box">💡 Selecciona la opción de <strong>mayor gravedad</strong> que esté presente. El primer discriminador que aplique determina el color.</div>
+        </div>
+      `;
+    }
+
+    function colorDot(c) {
+      const map = { red: '#ef4444', orange: '#f97316', yellow: '#eab308', green: '#22c55e', blue: '#3b82f6' };
+      return `<span style="width:12px;height:12px;border-radius:50%;background:${map[c] || '#666'};flex-shrink:0;display:inline-block;"></span>`;
+    }
+
+    function selectComplaint(c) {
+      manChiefComplaint = c;
+      breadcrumbs.push(c);
+      render();
+    }
+
+    function handleManchester(i) {
+      const discs = MAN_DISCRIMINATORS[manChiefComplaint] || MAN_DISCRIMINATORS['default'];
+      breadcrumbs.push(discs[i].label);
+      result = discs[i].result;
+      render();
+    }
+
+    // ─── CTAS RENDER ─────────────────────────────────────────────────────────────
+    function renderCTAS(body) {
+      if (result) {
+        body.innerHTML = renderResult(result);
+        return;
+      }
+
+      const s = CTAS.steps[step];
+      const pct = ((step / CTAS.steps.length) * 100).toFixed(0);
+
+      body.innerHTML = `
+        ${renderBreadcrumbs()}
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
+        <div class="card">
+          <div class="card-label">${s.label}</div>
+          <div class="question-text">${s.question}</div>
+          <div class="answers">
+            ${s.options.map((o, i) => `<button class="ans-btn" onclick="handleCTAS(${i})">${o.icon ? `<span class="icon">${o.icon}</span>` : ''}<span>${o.label}</span></button>`).join('')}
+          </div>
+          ${s.hint ? `<div class="info-box">💡 <strong>Guía clínica:</strong> ${s.hint}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function handleCTAS(i) {
+      const s = CTAS.steps[step];
+      const opt = s.options[i];
+      breadcrumbs.push(opt.label);
+
+      if (step === 0) {
+        ctasLevel = opt.value;
+        if (opt.value === 1) {
+          result = CTAS.results[1];
+          render();
+          return;
+        }
+        step++;
+      } else if (step === 1) {
+        if (opt.upgrade === 1) {
+          ctasLevel = Math.max(1, ctasLevel - 1);
+          result = CTAS.results[ctasLevel];
+          render();
+          return;
+        }
+        step++;
+      } else if (step === 2) {
+        if (opt.upgrade === 1) ctasLevel = Math.max(1, ctasLevel - 1);
+        result = CTAS.results[ctasLevel];
+      }
+
+      render();
+    }
+
+    // ─── CHILE RENDER ─────────────────────────────────────────────────────────────
+    function renderChile(body) {
+      if (result) {
+        body.innerHTML = renderResult(result);
+        return;
+      }
+
+      const s = CHILE.steps[step];
+      const pct = ((step / CHILE.steps.length) * 100).toFixed(0);
+
+      body.innerHTML = `
+        ${renderBreadcrumbs()}
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
+        <div class="card">
+          <div class="card-label">${s.label}</div>
+          <div class="question-text">${s.question}</div>
+          <div class="answers">
+            ${s.options.map((o, i) => `<button class="ans-btn" onclick="handleChile(${i})">${o.icon ? `<span class="icon">${o.icon}</span>` : ''}<span>${o.label}</span></button>`).join('')}
+          </div>
+          ${s.hint ? `<div class="info-box">💡 <strong>Guía clínica:</strong> ${s.hint}</div>` : ''}
+        </div>
+        <div class="info-box" style="margin-top:0">🇨🇱 <strong>Protocolo MINSAL 2018</strong> — Sistema de categorización ESI adaptado para Unidades de Emergencia Hospitalaria (UEH) de Chile. Niveles C1 a C5.</div>
+      `;
+    }
+
+    function handleChile(i) {
+      const s = CHILE.steps[step];
+      const opt = s.options[i];
+      breadcrumbs.push(opt.label.replace(/^C\d — /, '').split('(')[0].trim());
+
+      if (step === 0) {
+        if (opt.value === 1) {
+          result = CHILE.results[1];
+          render();
+          return;
+        }
+        step++;
+      } else if (step === 1) {
+        chileLevel = opt.value;
+        if (opt.value <= 3) {
+          result = CHILE.results[opt.value];
+          render();
+          return;
+        }
+        step++;
+      } else if (step === 2) {
+        if (opt.derivar) {
+          result = CHILE.results[chileLevel + 'd'];
+        } else {
+          result = CHILE.results[chileLevel];
+        }
+      }
+
+      render();
+    }
+
+    function renderBreadcrumbs() {
+      if (!breadcrumbs.length) return '';
+      return `<div class="breadcrumb">${breadcrumbs.map(b => `<span class="crumb">✓ ${b.length > 45 ? b.slice(0, 45) + '…' : b}</span>`).join('')}</div>`;
+    }
+
+    function renderResult(r) {
+      return `
+        ${renderBreadcrumbs()}
+        <div class="result-card ${r.color}">
+          <div class="result-badge">
+            <div class="badge-dot" style="background:${r.dot}"></div>
+            <span class="badge-label">Clasificación de triage</span>
+          </div>
+          <div class="result-level" style="color:${r.dot}">${r.level}</div>
+          <div class="result-name">${r.name}</div>
+          <div class="result-time">⏱ ${r.time}</div>
+          <div class="result-desc">${r.desc}</div>
+        </div>
+        <button class="reset-btn" onclick="reset()">↩ Nueva clasificación</button>
+      `;
+    }
+
+    function reset() {
+      step = 0;
+      breadcrumbs = [];
+      result = null;
+      ctasLevel = 3;
+      chileLevel = null;
+      manChiefComplaint = null;
+      render();
+    }
+
+    // Init
+    render();
+  </script>
+</body>
+</html>
